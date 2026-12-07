@@ -199,22 +199,38 @@ unsigned char _7SEG_ASCII[]=
 
 void Seven_Segment_Digit (unsigned char digit, unsigned char hex_char, unsigned char dot)
 {
-/*******************************************************************************
-Code to mask and bit shift 0-7 value of digit and 0-15 value of hex_char
-to output correct bit pattern to GPIO_Output
-*******************************************************************************/
-	// Set selected digit to 0, all others high, and output 7 segment pattern
-	GPIOE->ODR = (0xFF00 | _7SEG[hex_char]) & ~(1<<(digit+8));
-	
-	#if COMMON_ANODE == 1
-	if (dot > 0) GPIOE->ODR &= ~(1<<7); // Set dot segment to 0 if dot is on
-	#else
-	if (dot > 0) GPIOE->ODR |= (1<<7); // Set dot segment to 1 if dot is on
-	#endif
+    unsigned char segments;
 
-	// Set all selects high to latch-in character
-	GPIOE->ODR |= 0xFF00;
-	return;
+    if (digit >= 8 || hex_char >= sizeof(_7SEG)) return;
+
+    /* Disable all digits before changing segment lines to prevent ghosting. */
+    GPIOE->ODR |= 0xFF00;
+
+    segments = (unsigned char)_7SEG[hex_char];
+#if COMMON_ANODE == 1
+    if (dot > 0) segments &= (unsigned char)~(1U << 7);
+#else
+    if (dot > 0) segments |= (unsigned char)(1U << 7);
+#endif
+
+    GPIOE->ODR = (GPIOE->ODR & 0xFF00) | segments;
+
+    /* Keep this digit enabled until the next scan interrupt. */
+    GPIOE->ODR &= ~(1U << (digit + 8));
+    return;
+}
+
+void Seven_Segment_Raw(unsigned char digit, unsigned char raw_out)
+{
+    if (digit >= 8) return;
+
+    /* raw_out uses logical active-high segment bits; this board is common-anode. */
+    GPIOE->ODR |= 0xFF00;
+    GPIOE->ODR = (GPIOE->ODR & 0xFF00) | (unsigned char)~raw_out;
+
+    /* Keep this digit enabled until the next scan interrupt. */
+    GPIOE->ODR &= ~(1U << (digit + 8));
+    return;
 }
 
 void Seven_Segment_ASCII (unsigned char digit, unsigned char ascii_char, unsigned char dot)
