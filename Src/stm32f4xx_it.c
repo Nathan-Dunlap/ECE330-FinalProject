@@ -57,6 +57,7 @@
 
 /* External variables --------------------------------------------------------*/
 extern HCD_HandleTypeDef hhcd_USB_OTG_FS;
+extern volatile uint8_t disp_buf[8];
 /* USER CODE BEGIN EV */
 
 /* USER CODE END EV */
@@ -202,22 +203,26 @@ if (Vibrato_Count >= Vibrato_Rate)
 
 if (Animate_On > 0)
 {
-	Delay_counter++;
-	if (Delay_counter > Delay_msec)
-	{
-		Delay_counter = 0;
-		Seven_Segment_Digit(7,*(Message_Pointer),0);
-		Seven_Segment_Digit(6,*(Message_Pointer+1),0);
-		Seven_Segment_Digit(5,*(Message_Pointer+2),0);
-		Seven_Segment_Digit(4,*(Message_Pointer+3),0);
-		Seven_Segment_Digit(3,*(Message_Pointer+4),0);
-		Seven_Segment_Digit(2,*(Message_Pointer+5),0);
-		Seven_Segment_Digit(1,*(Message_Pointer+6),0);
-		Seven_Segment_Digit(0,*(Message_Pointer+7),0);
-		Message_Pointer++;
-		if ((Message_Pointer - Save_Pointer) >= (Message_Length-8)) Message_Pointer = Save_Pointer;
+    Delay_counter++;
+    if (Delay_counter > Delay_msec)
+    {
+        Delay_counter = 0;
 
-	}
+        /* Prepare the next eight characters; TIM7 is the only display driver. */
+        disp_buf[7] = (uint8_t)*(Message_Pointer);
+        disp_buf[6] = (uint8_t)*(Message_Pointer + 1);
+        disp_buf[5] = (uint8_t)*(Message_Pointer + 2);
+        disp_buf[4] = (uint8_t)*(Message_Pointer + 3);
+        disp_buf[3] = (uint8_t)*(Message_Pointer + 4);
+        disp_buf[2] = (uint8_t)*(Message_Pointer + 5);
+        disp_buf[1] = (uint8_t)*(Message_Pointer + 6);
+        disp_buf[0] = (uint8_t)*(Message_Pointer + 7);
+
+        Message_Pointer++;
+        if ((Message_Pointer - Save_Pointer) >= (Message_Length - 8)) {
+            Message_Pointer = Save_Pointer;
+        }
+    }
 }
   /* USER CODE END SysTick_IRQn 0 */
   HAL_IncTick();
@@ -245,6 +250,17 @@ void OTG_FS_IRQHandler(void)
   /* USER CODE BEGIN OTG_FS_IRQn 1 */
 
   /* USER CODE END OTG_FS_IRQn 1 */
+}
+
+void BS_DisplayISR(void);
+
+void TIM7_IRQHandler(void)
+{
+    if (TIM7->SR & TIM_SR_UIF)
+    {
+        TIM7->SR &= ~TIM_SR_UIF;
+        BS_DisplayISR();
+    }
 }
 
 /* USER CODE BEGIN 1 */
